@@ -28,7 +28,7 @@ public class JwtBlacklistFilter extends OncePerRequestFilter {
 
         if (email != null) {
             // Check "Kill Switch" trên Redis
-            String isBlocked = stringRedisTemplate.opsForValue().get("blacklist:user:" + email);
+            String isBlocked = stringRedisTemplate.opsForValue().get("bank:auth:blacklist:" + email);
 
             if (isBlocked != null) {
                 // Nếu bị khóa, trả về 401 ngay lập tức

@@ -3,8 +3,11 @@ package vn.bank.khieu.service;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +64,7 @@ public class TransactionService {
         otpUtil.sendEmailOTP(senderEmail);
     }
 
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional(rollbackFor = Exception.class)
     public void confirmTransfer(String senderEmail, TranferOTP dto) {
         String transactionCode = "TRF-" + System.currentTimeMillis();
@@ -119,6 +123,10 @@ public class TransactionService {
                     dto.getDescription());
             notificationService.createNotification(recipientUser, "Biến động số dư", recipientContent);
 
+        } catch (OptimisticLockingFailureException e) {
+            // Xung đột version: để @Retryable bắt và tự thử lại, không ghi log REJECTED ở đây
+            log.warn("Xung đột Optimistic Locking khi chuyển tiền, sẽ thử lại: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
             log.error("Giao dịch chuyển tiền thất bại: {}", e.getMessage());
 
@@ -138,6 +146,7 @@ public class TransactionService {
         otpUtil.sendEmailOTP(emailDTO.getEmail());
     }
 
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional(rollbackFor = Exception.class)
     public void confirmDeposit(String tellerEmail, TransactionOTP dto) {
         String transactionCode = "TRF-" + System.currentTimeMillis();
@@ -175,6 +184,9 @@ public class TransactionService {
                     dto.getDescription());
             notificationService.createNotification(user, "Biến động số dư", content);
 
+        } catch (OptimisticLockingFailureException e) {
+            log.warn("Xung đột Optimistic Locking khi nộp tiền, sẽ thử lại: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
             log.error("Giao dịch nộp tiền thất bại: {}", e.getMessage());
 
@@ -198,6 +210,7 @@ public class TransactionService {
         otpUtil.sendEmailOTP(dto.getCustomerEmail());
     }
 
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 100, multiplier = 2))
     @Transactional(rollbackFor = Exception.class)
     public void confirmWithdrawal(String tellerEmail, TransactionOTP dto) {
         String transactionCode = "TRF-" + System.currentTimeMillis();
@@ -240,6 +253,9 @@ public class TransactionService {
                     dto.getDescription());
             notificationService.createNotification(user, "Biến động số dư", content);
 
+        } catch (OptimisticLockingFailureException e) {
+            log.warn("Xung đột Optimistic Locking khi rút tiền, sẽ thử lại: {}", e.getMessage());
+            throw e;
         } catch (Exception e) {
             log.error("Giao dịch rút tiền thất bại: {}", e.getMessage());
 
